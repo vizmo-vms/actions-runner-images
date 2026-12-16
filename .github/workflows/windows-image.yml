@@ -36,9 +36,9 @@ jobs:
       - uses: actions/checkout@v7
 
       # This job runs on a Spot runner. An eviction kills Packer before it removes its build VM (regular price), disk,
-      # address and key vault, so first delete whatever an earlier evicted build left in garm-images. Packer names them
-      # `pkr*`; the concurrency group means no other build is running. A deleted key vault stays soft-deleted, at no
-      # cost, until its retention ends.
+      # address and key vault, so first delete whatever an earlier evicted build left in rg-runner-images. Packer names
+      # them `pkr*`; the concurrency group means no other build is running. A deleted key vault stays soft-deleted, at
+      # no cost, until its retention ends.
       - name: Remove resources an evicted build left behind
         run: |
           token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -50,7 +50,7 @@ jobs:
               # VMs first, then what they used; a second pass catches anything a dependency held.
               for pass in 1 2; do
                 for query in "[?starts_with(name, '\''pkr'\'') && type=='\''Microsoft.Compute/virtualMachines'\''].id" "[?starts_with(name, '\''pkr'\'')].id"; do
-                  for id in $(az resource list -g garm-images --query "$query" -o tsv); do
+                  for id in $(az resource list -g rg-runner-images --query "$query" -o tsv); do
                     echo "deleting $id"; az resource delete --ids "$id" -o none || true
                   done
                 done

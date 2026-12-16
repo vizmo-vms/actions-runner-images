@@ -92,25 +92,24 @@ Studio licence that covers it (Community only qualifies for small organisations)
 `garm-preempt-watch` is Linux-only, so an evicted Windows job fails after GitHub's 10-minute lost-runner timeout with
 "lost communication with the server"; [`retry-evicted.yml`](../.github/workflows/retry-evicted.yml) re-runs it.
 
-### One-time Azure setup
+### Azure resources
 
-In the subscription of the existing scale sets (Azure CLI as an owner):
+The image lives in the existing resource group `rg-runner-images` (New Zealand North), gallery `vizmo_runners`, image
+definition `windows-2025-runner`, created once with:
 
 ```bash
-az group create --name garm-images --location newzealandnorth
-az sig create --resource-group garm-images --gallery-name vizmo_runners
 # Both disk controllers: the image is built on a SCSI size, and the v6 sizes the scale set uses are NVMe-only.
-az sig image-definition create --resource-group garm-images --gallery-name vizmo_runners \
+az sig image-definition create --resource-group rg-runner-images --gallery-name vizmo_runners \
   --gallery-image-definition windows-2025-runner --publisher vizmo --offer github-runner --sku windows-2025 \
   --os-type Windows --os-state Generalized --hyper-v-generation V2 \
-  --features DiskControllerTypes=SCSI,NVMe IsAcceleratedNetworkSupported=true
+  --features "DiskControllerTypes=SCSI,NVMe SecurityType=TrustedLaunchSupported IsAcceleratedNetworkSupported=true"
 ```
 
-The workflow signs in as the app in the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
-`AZURE_SUBSCRIPTION_ID`, with GitHub's OIDC token. That app needs a federated credential for
-`repo:vizmo-vms/actions-runner-images:ref:refs/heads/main` and `Contributor` on `garm-images` only (Packer creates its
-build VM, key vault and network there and removes them afterwards). The identity GARM's Azure provider uses needs
-`Reader` on `garm-images` to boot the image.
+The workflow signs in with GitHub's OIDC token as the managed identity `id-runner-image-builder` (repository variables
+`AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`). It trusts
+`repo:vizmo-vms/actions-runner-images:ref:refs/heads/main` and has `Contributor` on `rg-runner-images` only: Packer
+creates its build VM, key vault and network there and removes them afterwards. GARM's app (`garm-vizmo`, custom role
+`GARM Runner Operator` on the subscription) can already read the gallery to boot the image.
 
 ### Scale set
 
@@ -118,7 +117,7 @@ After the first image is published:
 
 ```bash
 garm-cli scaleset add --org <vizmo-vms org id> --provider-name azure --name windows \
-  --image /subscriptions/<subscription>/resourceGroups/garm-images/providers/Microsoft.Compute/galleries/vizmo_runners/images/windows-2025-runner \
+  --image /subscriptions/<subscription>/resourceGroups/rg-runner-images/providers/Microsoft.Compute/galleries/vizmo_runners/images/windows-2025-runner \
   --flavor Standard_F8ams_v6 --os-type windows --os-arch amd64 \
   --max-runners 4 --min-idle-runners 0 --runner-bootstrap-timeout 30 --runner-group Default --enabled \
   --extra-specs '{"spot": true, "storage_account_type": "Premium_LRS", "disk_size_gb": 128, "allocate_public_ip": false, "extra_tags": {"purpose": "github-runner"}}'

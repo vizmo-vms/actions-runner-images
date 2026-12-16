@@ -46,7 +46,7 @@ variable "oidc_request_token" {
 # outside it.
 variable "resource_group" {
   type    = string
-  default = "garm-images"
+  default = "rg-runner-images"
 }
 
 variable "gallery" {
