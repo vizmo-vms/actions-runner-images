@@ -79,8 +79,9 @@ source "azure-arm" "windows" {
 
   build_resource_group_name = var.resource_group
   # A SCSI size for the build: the image definition declares both disk controllers, so the NVMe-only v6 sizes the
-  # scale set uses can still boot it.
-  vm_size         = "Standard_D8as_v5"
+  # scale set uses can still boot it. The build VM is regular-priced, and Dasv4 is a family the subscription has
+  # regular-core quota for in newzealandnorth (Dasv5 has none).
+  vm_size         = "Standard_D8as_v4"
   os_type         = "Windows"
   image_publisher = "MicrosoftWindowsServer"
   image_offer     = "WindowsServer"
