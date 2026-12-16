@@ -28,8 +28,10 @@ label, so it matches the size label jobs use.
 | `small` | `self-hosted`, `small` | `Standard_F2ams_v6` | 20 | 32 |
 | `medium` | `self-hosted`, `medium` | `Standard_F4ams_v6` | 28 | 32 |
 | `large` | `self-hosted`, `large` | `Standard_F8ams_v6` | 12 | 64 |
+| `windows` | `self-hosted`, `windows` | `Standard_F8ams_v6` | 4 | 128 |
 
-Image `Canonical:ubuntu-24_04-lts:server:latest`. Since October 2026 it boots the `7.0.0-*-azure` kernel.
+Image `Canonical:ubuntu-24_04-lts:server:latest`. Since October 2026 it boots the `7.0.0-*-azure` kernel. (`windows` boots
+its own image: see [Windows](#windows).)
 
 MongoDB 8.0 refuses to start on Linux 6.19 and newer ("Linux kernel versions 6.19 and newer has a known
 incompatibility", [SERVER-121912](https://jira.mongodb.org/browse/SERVER-121912)), Ubuntu's 7.0 kernels included: they
@@ -65,3 +67,62 @@ base64 -w0 garm/bootstrap.sh   # macOS: base64 -i garm/bootstrap.sh
 ```
 
 Existing idle runners keep the old version until they are replaced.
+
+## Windows
+
+The `windows` scale set (`self-hosted`, `windows`) runs Windows Server 2025 on `Standard_F8ams_v6` Spot VMs. GARM's
+Azure provider does not run `pre_install_scripts` on Windows, so there is no boot-time setup: the VMs boot a prebuilt
+image from an Azure Compute Gallery, and GARM only installs and registers the runner (as the local administrator
+`runner`). [`windows/windows.pkr.hcl`](windows/windows.pkr.hcl) builds that image from the latest patched marketplace
+image with [`windows/provision.ps1`](windows/provision.ps1), checks it with [`windows/verify.ps1`](windows/verify.ps1),
+and publishes a new gallery version. [`windows-image.yml`](../.github/workflows/windows-image.yml) runs it monthly
+after Patch Tuesday, on a change under `garm/windows`, or by hand (about 1.5 hours).
+
+The image has PowerShell 7, Git (with Git Bash and GNU tar), Python 3.14, Visual Studio 2022 Build Tools (MSVC x64
+and the Windows 11 SDK, with Clang and `LIBCLANG_PATH` for bindgen), the .NET 10 SDK,
+rustup (`RUSTUP_HOME`/`CARGO_HOME` under `C:\Rust`; jobs install the
+toolchain their `rust-toolchain.toml` pins), and vcpkg at `C:\vcpkg` (`VCPKG_INSTALLATION_ROOT`, as on GitHub's
+images) with engage-terminal's FFmpeg ports already built. Defender skips the directories builds write to (the runner
+directory, the `runner` profile, `C:\Rust`, `C:\vcpkg`) and Windows Update is off: a VM lives for one job, and the
+monthly rebuild brings the patches.
+
+The Visual Studio Build Tools are licensed like Visual Studio: building our private code with them needs a Visual
+Studio licence that covers it (Community only qualifies for small organisations).
+
+`garm-preempt-watch` is Linux-only, so an evicted Windows job fails after GitHub's 10-minute lost-runner timeout with
+"lost communication with the server"; [`retry-evicted.yml`](../.github/workflows/retry-evicted.yml) re-runs it.
+
+### One-time Azure setup
+
+In the subscription of the existing scale sets (Azure CLI as an owner):
+
+```bash
+az group create --name garm-images --location newzealandnorth
+az sig create --resource-group garm-images --gallery-name vizmo_runners
+# Both disk controllers: the image is built on a SCSI size, and the v6 sizes the scale set uses are NVMe-only.
+az sig image-definition create --resource-group garm-images --gallery-name vizmo_runners \
+  --gallery-image-definition windows-2025-runner --publisher vizmo --offer github-runner --sku windows-2025 \
+  --os-type Windows --os-state Generalized --hyper-v-generation V2 \
+  --features DiskControllerTypes=SCSI,NVMe IsAcceleratedNetworkSupported=true
+```
+
+The workflow signs in as the app in the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
+`AZURE_SUBSCRIPTION_ID`, with GitHub's OIDC token. That app needs a federated credential for
+`repo:vizmo-vms/actions-runner-images:ref:refs/heads/main` and `Contributor` on `garm-images` only (Packer creates its
+build VM, key vault and network there and removes them afterwards). The identity GARM's Azure provider uses needs
+`Reader` on `garm-images` to boot the image.
+
+### Scale set
+
+After the first image is published:
+
+```bash
+garm-cli scaleset add --org <vizmo-vms org id> --provider-name azure --name windows \
+  --image /subscriptions/<subscription>/resourceGroups/garm-images/providers/Microsoft.Compute/galleries/vizmo_runners/images/windows-2025-runner \
+  --flavor Standard_F8ams_v6 --os-type windows --os-arch amd64 \
+  --max-runners 4 --min-idle-runners 0 --runner-bootstrap-timeout 30 --runner-group Default --enabled \
+  --extra-specs '{"spot": true, "storage_account_type": "Premium_LRS", "disk_size_gb": 128, "allocate_public_ip": false, "extra_tags": {"purpose": "github-runner"}}'
+```
+
+The image path has no version, so each VM boots the gallery's latest. `disk_size_gb` must be at least 128, the image's OS disk (GARM's default, 127, fails).
+A Windows VM boots and registers in about 5 minutes, hence the longer bootstrap timeout.
