@@ -37,5 +37,6 @@ if (-not (Test-Path "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\lib\avco
 foreach ($path in 'C:\actions-runner', 'C:\Users\runner', 'C:\Rust', 'C:\vcpkg') {
     if ((Get-MpPreference).ExclusionPath -notcontains $path) { throw "the Defender exclusion for $path is missing" }
 }
-if ((Get-Service wuauserv).StartType -ne 'Disabled') { throw 'Windows Update is not disabled' }
+$au = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -ErrorAction SilentlyContinue
+if ($au.NoAutoUpdate -ne 1) { throw 'automatic Windows updates are not turned off' }
 Write-Host 'verify: ok'

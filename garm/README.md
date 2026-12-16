@@ -83,8 +83,8 @@ and the Windows 11 SDK, with Clang and `LIBCLANG_PATH` for bindgen), the .NET 10
 rustup (`RUSTUP_HOME`/`CARGO_HOME` under `C:\Rust`; jobs install the
 toolchain their `rust-toolchain.toml` pins), and vcpkg at `C:\vcpkg` (`VCPKG_INSTALLATION_ROOT`, as on GitHub's
 images) with engage-terminal's FFmpeg ports already built. Defender skips the directories builds write to (the runner
-directory, the `runner` profile, `C:\Rust`, `C:\vcpkg`) and Windows Update is off: a VM lives for one job, and the
-monthly rebuild brings the patches.
+directory, the `runner` profile, `C:\Rust`, `C:\vcpkg`) and automatic Windows updates are off: a VM lives for one job,
+and the monthly rebuild brings the patches.
 
 The Visual Studio Build Tools are licensed like Visual Studio: building our private code with them needs a Visual
 Studio licence that covers it (Community only qualifies for small organisations).

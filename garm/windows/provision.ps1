@@ -73,8 +73,10 @@ Write-Phase 'start'
 # in the middle of a job; the image is rebuilt monthly from the patched marketplace image instead.
 $DefenderExclusions = @('C:\actions-runner', 'C:\Users\runner', 'C:\Rust', 'C:\vcpkg')
 Add-MpPreference -ExclusionPath $DefenderExclusions
-Set-Service -Name wuauserv -StartupType Disabled
-Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
+# Through policy: Windows' Update Medic service re-enables a disabled wuauserv at the next boot.
+$WindowsUpdatePolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+New-Item -Path $WindowsUpdatePolicy -Force | Out-Null
+Set-ItemProperty -Path $WindowsUpdatePolicy -Name NoAutoUpdate -Value 1 -Type DWord
 # Cargo target directories and vcpkg build trees go deeper than 260 characters.
 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord
 
