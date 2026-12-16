@@ -20,8 +20,8 @@ replaces it once the bootstrap timeout passes.
 
 ## Scale sets
 
-Organization `vizmo-vms`, provider `azure`, runner group `Default`, min idle 0. The scale set name is also a runner
-label, so it matches the size label jobs use.
+Organization `vizmo-vms`, provider `azure`, runner group `Default`, min idle 0. Labels are set only when a scale set
+is created (`garm-cli scaleset update` cannot change them), and a scale set without them never receives a job.
 
 | Name | Labels | Flavor | Max | Disk GB |
 | --- | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ After the first image is published:
 ```bash
 garm-cli scaleset add --org <vizmo-vms org id> --provider-name azure --name windows \
   --image /subscriptions/<subscription>/resourceGroups/rg-runner-images/providers/Microsoft.Compute/galleries/vizmo_runners/images/windows-2025-runner \
-  --flavor Standard_F8ams_v6 --os-type windows --os-arch amd64 \
+  --flavor Standard_F8ams_v6 --os-type windows --os-arch amd64 --labels self-hosted,windows --runner-prefix garm-win \
   --max-runners 4 --min-idle-runners 0 --runner-bootstrap-timeout 30 --runner-group Default --enabled \
   --extra-specs '{"spot": true, "storage_account_type": "Premium_LRS", "disk_size_gb": 128, "allocate_public_ip": false, "extra_tags": {"purpose": "github-runner"}}'
 ```
