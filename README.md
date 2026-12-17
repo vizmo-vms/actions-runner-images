@@ -4,8 +4,10 @@ Runner images for vizmo-vms CI.
 
 ## GARM runners on Azure
 
-The GARM runners on Azure Spot (`small`, `medium`, `large`) boot stock Ubuntu 24.04 and set themselves up with
+The GARM Linux runners on Azure Spot (`small`, `medium`, `large`) boot stock Ubuntu 24.04 and set themselves up with
 [`garm/bootstrap.sh`](garm/bootstrap.sh). See [`garm/README.md`](garm/README.md) for the scale sets.
+The `windows` runners boot an image built from [`garm/windows`](garm/windows); see
+[`garm/README.md`](garm/README.md#windows).
 
 [`retry-evicted.yml`](.github/workflows/retry-evicted.yml) is a reusable workflow that re-runs jobs a Spot eviction
 cut short. Each repository that uses the Azure runners calls it from a `workflow_run` workflow.
