@@ -24,6 +24,9 @@ Assert-Tool dotnet @('--version')
 Assert-Tool rustup @('--version')
 Assert-Tool cargo @('--version')
 Assert-Tool vcpkg @('version')
+Assert-Tool perl @('-e', 'print $^V')
+# The first perl on Path must be Strawberry's, not an MSYS one: OpenSSL's MSVC build needs a native Perl.
+if ((Get-Command perl).Source -notlike 'C:\Strawberry\*') { throw "perl resolves to $((Get-Command perl).Source), not Strawberry Perl" }
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath

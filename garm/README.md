@@ -78,7 +78,7 @@ image with [`windows/provision.ps1`](windows/provision.ps1), checks it with [`wi
 and publishes a new gallery version. [`windows-image.yml`](../.github/workflows/windows-image.yml) runs it monthly
 after Patch Tuesday, on a change under `garm/windows`, or by hand (about 1.5 hours).
 
-The image has PowerShell 7, Git (with Git Bash and GNU tar), Python 3.14, Visual Studio 2022 Build Tools (MSVC x64
+The image has PowerShell 7, Git (with Git Bash and GNU tar), Python 3.14, Strawberry Perl, Visual Studio 2022 Build Tools (MSVC x64
 and the Windows 11 SDK, with Clang and `LIBCLANG_PATH` for bindgen), the .NET 10 SDK,
 rustup (`RUSTUP_HOME`/`CARGO_HOME` under `C:\Rust`; jobs install the
 toolchain their `rust-toolchain.toml` pins), and vcpkg at `C:\vcpkg` (`VCPKG_INSTALLATION_ROOT`, as on GitHub's

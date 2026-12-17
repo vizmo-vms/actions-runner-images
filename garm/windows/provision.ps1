@@ -15,6 +15,10 @@ $PowerShellVersion = '7.6.11'
 $GitVersion = '2.56.1.2'
 $GitTag = 'v2.56.1.windows.2'
 $PythonVersion = '3.14.11'
+$StrawberryPerlVersion = '5.42.3.1'
+$StrawberryPerlTag = 'SP_54231_64bit'
+# GitHub's digest of the release's MSI (the MSI carries no Authenticode signature to check instead).
+$StrawberryPerlSha256 = 'B0ADBD4F1B3FC0A91B96CDFF647CABCB6D3DD4BF05D9EE6F4F4FB76913AC57CD'
 $DotnetChannel = '10.0'
 $VcpkgTag = '2026.10.16'
 # The FFmpeg ports engage-terminal's Windows job installs. Building them into the image turns that job's 30-minute
@@ -92,6 +96,15 @@ Add-MachinePath 'C:\Program Files\Git\cmd'
 # `shell: bash` steps, as on GitHub's hosted images. actions/cache also uses this GNU tar.
 Add-MachinePath 'C:\Program Files\Git\bin'
 & git config --system core.longpaths true
+
+# A native Windows Perl, as on GitHub's hosted images: OpenSSL's build runs `perl Configure` (engage-terminal's SQLCipher
+# builds OpenSSL from source), and OpenSSL does not support Git's MSYS Perl for MSVC builds. The MSI puts
+# C:\Strawberry\perl\bin, perl\site\bin and c\bin on the machine Path.
+Write-Phase 'Strawberry Perl'
+$perl = Invoke-Download "https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/$StrawberryPerlTag/strawberry-perl-$StrawberryPerlVersion-64bit.msi" 'strawberry-perl.msi'
+if ((Get-FileHash -Algorithm SHA256 $perl).Hash -ne $StrawberryPerlSha256) { throw 'the Strawberry Perl MSI does not match its pinned SHA-256' }
+Invoke-Installer 'msiexec.exe' @('/i', "`"$perl`"", '/qn', '/norestart')
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine')
 
 Write-Phase 'Python'
 $python = Get-SignedInstaller "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-amd64.exe" 'python.exe' 'Python Software Foundation'
