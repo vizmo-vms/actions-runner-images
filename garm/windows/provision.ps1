@@ -81,6 +81,15 @@ Add-MpPreference -ExclusionPath $DefenderExclusions
 $WindowsUpdatePolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 New-Item -Path $WindowsUpdatePolicy -Force | Out-Null
 Set-ItemProperty -Path $WindowsUpdatePolicy -Name NoAutoUpdate -Value 1 -Type DWord
+# Every root Microsoft trusts, in the machine's Root store. A fresh Windows image holds only a few and fetches the rest
+# when Windows itself first builds a chain to one; Python, OpenSSL and other tools read the store as it is, so they
+# refuse sites such as Hugging Face (Amazon Root CA 1) until Windows happens to have fetched that root.
+$rootsSst = Join-Path $env:TEMP 'roots.sst'
+& certutil.exe -generateSSTFromWU $rootsSst | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "certutil -generateSSTFromWU exited with $LASTEXITCODE" }
+$imported = Get-ChildItem -Path $rootsSst | Import-Certificate -CertStoreLocation Cert:\LocalMachine\Root
+Write-Host "trusted roots: $(@($imported).Count) imported"
+Remove-Item $rootsSst
 # Cargo target directories and vcpkg build trees go deeper than 260 characters.
 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord
 
