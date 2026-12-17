@@ -39,11 +39,14 @@ jobs:
       # address and key vault, so first delete whatever an earlier evicted build left in rg-runner-images. Packer names
       # them `pkr*`; the concurrency group means no other build is running. A deleted key vault stays soft-deleted, at
       # no cost, until its retention ends.
-      - name: Remove resources an evicted build left behind
+      # The same sign-in then picks the version to publish: YEAR.MONTH.N, N one above the month's highest version in the
+      # gallery (0 for the first). A run number would collide with versions published by hand, which Packer refuses.
+      - name: Remove resources an evicted build left behind, and choose the image version
         run: |
           token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)
           docker run --rm -e AZURE_CLIENT_ID -e AZURE_TENANT_ID -e AZURE_SUBSCRIPTION_ID -e TOKEN="$token" \
+            -v "$GITHUB_ENV:/github_env" \
             mcr.microsoft.com/azure-cli:2.94.1 bash -euo pipefail -c '
               az login --service-principal -u "$AZURE_CLIENT_ID" -t "$AZURE_TENANT_ID" --federated-token "$TOKEN" -o none
               az account set -s "$AZURE_SUBSCRIPTION_ID"
@@ -55,6 +58,12 @@ jobs:
                   done
                 done
               done
+              month=$(date -u +%Y.%-m)
+              last=$(az sig image-version list -g rg-runner-images -r vizmo_runners -i windows-2025-runner \
+                --query "[?starts_with(name, '\''$month.'\'')].name" -o tsv | cut -d. -f3 | sort -n | tail -1)
+              version="$month.$(( ${last:--1} + 1 ))"
+              echo "image version: $version"
+              echo "IMAGE_VERSION=$version" >> /github_env
             '
 
       - uses: hashicorp/setup-packer@ce93c3c08a6c2ff2275bf4b54ff0d9a75f6c9789 # v3.4.0
@@ -64,7 +73,5 @@ jobs:
       - name: Build and publish the image
         run: |
           packer init garm/windows
-          # MAJOR.MINOR.PATCH: year, month, run number, so a second build in a month gets a newer version.
-          version="$(date -u +%Y.%-m).${GITHUB_RUN_NUMBER}"
-          packer validate -var "image_version=$version" garm/windows
-          packer build -color=false -var "image_version=$version" garm/windows
+          packer validate -var "image_version=$IMAGE_VERSION" garm/windows
+          packer build -color=false -var "image_version=$IMAGE_VERSION" garm/windows

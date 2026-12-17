@@ -59,7 +59,7 @@ variable "image_name" {
   default = "windows-2025-runner"
 }
 
-# Gallery versions are MAJOR.MINOR.PATCH; the workflow uses year, month and its run number, for example 2026.12.4.
+# Gallery versions are MAJOR.MINOR.PATCH; the workflow uses year, month and one above the month's highest version, for example 2026.12.4.
 variable "image_version" {
   type = string
 }
