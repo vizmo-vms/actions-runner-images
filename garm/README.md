@@ -27,8 +27,12 @@ is created (`garm-cli scaleset update` cannot change them), and a scale set with
 | --- | --- | --- | --- | --- |
 | `small` | `self-hosted`, `small` | `Standard_F2ams_v6` | 20 | 32 |
 | `medium` | `self-hosted`, `medium` | `Standard_F4ams_v6` | 28 | 32 |
-| `large` | `self-hosted`, `large` | `Standard_F8ams_v6` | 12 | 64 |
+| `large` | `self-hosted`, `large` | `Standard_F8ams_v6` | 24 | 32 |
+| `release-images` | `self-hosted`, `release-images` | `Standard_F8ams_v6` | 2 | 64 |
 | `windows` | `self-hosted`, `windows` | `Standard_F8ams_v6` | 4 | 128 |
+
+`release-images` is `large` with a 64 GB disk. Only the job that builds argus's release images uses it: the CUDA analytics
+image does not fit on 32 GB.
 
 Image `Canonical:ubuntu-24_04-lts:server:latest`. Since October 2026 it boots the `7.0.0-*-azure` kernel. (`windows` boots
 its own image: see [Windows](#windows).)
@@ -45,7 +49,7 @@ If a new image breaks jobs, pin a known-good version (`Canonical:ubuntu-24_04-lt
 with `az vm image show --location newzealandnorth --urn <image>` first: some listed versions do not resolve (for
 example 24.04.202607280 and 24.04.202610090), and GARM then retries the VM creation without end.
 
-Extra specs (`disk_size_gb` 64 for `large`):
+Extra specs (`disk_size_gb` 64 for `release-images`):
 
 ```json
 {
